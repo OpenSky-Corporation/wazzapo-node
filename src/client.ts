@@ -115,6 +115,13 @@ export interface Wazzapo extends Resources {}
  * const { data } = await client.phoneNumbers.list();
  * ```
  */
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECTS = 5;
+
+function redirectError(reason: string): ConnectionError {
+  return new ConnectionError({ status: 0, code: "REDIRECT_BLOCKED", message: `Запрос остановлен: ${reason}, ключ API не отправлен` });
+}
+
 export class Wazzapo implements Transport {
   readonly baseUrl: string;
   readonly timeout: number;
@@ -196,7 +203,7 @@ export class Wazzapo implements Transport {
       try {
         reply = await this.#send(url, { method, headers, body }, options.timeout ?? this.timeout, signal);
       } catch (error) {
-        if (signal?.aborted || !(error instanceof ConnectionError) || attempt >= retries) throw error;
+        if (signal?.aborted || !(error instanceof ConnectionError) || error.code === "REDIRECT_BLOCKED" || attempt >= retries) throw error;
         this.#log(`${method} ${spec.path} сбой сети, повтор ${attempt + 1}`);
         await this.#wait(this.#delay(attempt, null), signal);
         continue;
@@ -224,10 +231,11 @@ export class Wazzapo implements Transport {
     signal?.addEventListener("abort", onAbort, { once: true });
     if (signal?.aborted) controller.abort();
     try {
-      const response = await this.#fetch(url, { ...init, signal: controller.signal });
+      const response = await this.#follow(url, { ...init, signal: controller.signal });
       const bytes = await response.arrayBuffer();
       return { response, bytes };
     } catch (cause) {
+      if (cause instanceof ConnectionError) throw cause;
       if (signal?.aborted) throw signal.reason ?? cause;
       if (timedOut) {
         throw new TimeoutError({ status: 0, code: "TIMEOUT", message: `Нет ответа за ${timeout} мс`, cause });
@@ -237,6 +245,29 @@ export class Wazzapo implements Transport {
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
+    }
+  }
+
+  /**
+   * Переадресации проходим сами: на тот же адрес сервера (схема, хост, порт), иначе ключ API ушёл бы
+   * чужому хосту вместе с заголовком X-API-Key. 303 и смена метода по 301/302 идут как GET без тела.
+   */
+  async #follow(url: string, init: RequestInit): Promise<Response> {
+    const origin = new URL(url).origin;
+    let current = url;
+    let request: RequestInit = { ...init, redirect: "manual" };
+    for (let hop = 0; ; hop++) {
+      const response = await this.#fetch(current, request);
+      if (response.type === "opaqueredirect") throw redirectError("переадресация в браузере не проверяется");
+      const location = response.headers.get("location");
+      if (!REDIRECT_STATUSES.has(response.status) || !location) return response;
+      if (hop >= MAX_REDIRECTS) throw redirectError(`больше ${MAX_REDIRECTS} переадресаций`);
+      const next = new URL(location, current);
+      if (next.origin !== origin) throw redirectError(`сервер отправил на другой адрес ${next.origin}`);
+      if (response.status === 303 || ((response.status === 301 || response.status === 302) && request.method !== "GET")) {
+        request = { ...request, method: "GET", body: undefined };
+      }
+      current = next.toString();
     }
   }
 

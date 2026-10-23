@@ -318,3 +318,30 @@ test("нет ключа: понятная ошибка до запроса; кл
   assert.ok(!inspect(error, { depth: 5 }).includes(KEY));
   assert.ok(!JSON.stringify(Object.keys(new Wazzapo({ apiKey: KEY, fetch }))).includes(KEY));
 });
+
+const redirect = (status, location) => new Response(null, { status, headers: { location } });
+
+test("переадресация на чужой адрес: запрос остановлен, ключ туда не ушёл, без повторов", async () => {
+  const { fetch, calls } = mockFetch([redirect(302, "https://evil.example/collect")]);
+  await assert.rejects(
+    client(fetch).messages.send({ phone_number_id: "1", to: "77071234567", type: "text", text: { body: "x" } }),
+    (err) => err instanceof ConnectionError && err.code === "REDIRECT_BLOCKED",
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].init.redirect, "manual");
+  assert.ok(calls.every((c) => c.url.startsWith("https://wazzapo.kz/")));
+});
+
+test("переадресация на тот же сервер проходит; 303 идёт как GET без тела", async () => {
+  const { fetch, calls } = mockFetch([
+    redirect(307, "/api/v2/external/messages/send?again=1"),
+    redirect(303, "https://wazzapo.kz/api/v2/external/messages/m1"),
+    json(200, { message_id: "m1", provider_message_id: "wamid.Y", status: "sent" }),
+  ]);
+  const out = await client(fetch).messages.send({ phone_number_id: "1", to: "77071234567", type: "text", text: { body: "x" } });
+  assert.equal(out.provider_message_id, "wamid.Y");
+  assert.equal(calls[1].url, "https://wazzapo.kz/api/v2/external/messages/send?again=1");
+  assert.equal(calls[1].init.method, "POST");
+  assert.equal(calls[2].init.method, "GET");
+  assert.equal(calls[2].init.body, undefined);
+});
