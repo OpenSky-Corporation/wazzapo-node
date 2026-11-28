@@ -1,5 +1,40 @@
 // Сгенерировано из sdk/openapi.json командой `cd sdk && python -m codegen typescript`. Не править руками.
 
+export interface AccountOut {
+  /**
+   * Компания из профиля, например ТОО «Пример»; null, если не заполнена
+   */
+  company?: string | null;
+  /**
+   * Когда зарегистрирован аккаунт, ISO 8601 UTC, например 2026-03-02T08:10:00+00:00
+   */
+  created_at?: string | null;
+  /**
+   * Почта входа владельца аккаунта, например dinara@example.kz
+   */
+  email: string;
+  /**
+   * Среда ключа: live (рабочий ключ wz_live_) или sandbox (тестовый wz_test_: отправки и изменения не выполняются, ответы с id sandbox_…)
+   */
+  environment: "live" | "sandbox";
+  /**
+   * id аккаунта Wazzapo (владельца ключа) строкой, например "1"
+   */
+  id: string;
+  /**
+   * Имя владельца аккаунта, например Динара Ахметова; null, если не заполнено
+   */
+  name?: string | null;
+  /**
+   * Название тарифа, например Бизнес; null, если подписки нет
+   */
+  plan?: string | null;
+  /**
+   * Часовой пояс аккаунта, например Asia/Almaty; null, если не задан
+   */
+  timezone?: string | null;
+}
+
 export interface AddNoteIn {
   /**
    * Кого упомянуть: id сотрудников из GET /api/v2/external/team, например ["7"], до 50. Им придёт уведомление в кабинете; имя в тексте (@Ерлан) уведомление не отправляет

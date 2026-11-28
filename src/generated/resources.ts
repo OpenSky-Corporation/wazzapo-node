@@ -3,6 +3,7 @@
 import { splitOptions, type RequestOptions, type Transport } from "../core.js";
 import { paginate } from "../pagination.js";
 import type {
+  AccountOut,
   AddNoteIn,
   AssignConversationIn,
   BusinessProfileIn,
@@ -303,6 +304,27 @@ export interface WebhooksListDeliveriesQuery {
    * next_cursor из прошлого ответа; без него первая страница
    */
   cursor?: string | null;
+}
+
+/** Методы account: `client.account`. */
+export class AccountResource {
+  constructor(private readonly transport: Transport) {}
+
+  /**
+   * Аккаунт ключа
+   *
+   * Чей ключ: id и имя владельца аккаунта, компания, тариф и среда ключа.
+   *
+   * Используйте как проверку подключения (кнопка «Test connection» в n8n, Zapier, Make):
+   * ответ 200 значит, что ключ действует. Ничего не меняет и не тратит лимит отправок.
+   * Нужно право ключа account:read. Ошибки: 401 неверный ключ, 403 у ключа нет права account:read.
+   *
+   * `GET /api/v2/external/account`
+   */
+  get(params: RequestOptions = {}): Promise<AccountOut> {
+    const options = params;
+    return this.transport.request<AccountOut>({ method: "GET", path: `/account`, options });
+  }
 }
 
 /** Методы contacts: `client.contacts`. */
@@ -1452,6 +1474,7 @@ export class WebhooksResource {
 
 /** Все ресурсы API: свойства клиента Wazzapo. */
 export class Resources {
+  readonly account: AccountResource;
   readonly contacts: ContactsResource;
   readonly conversations: ConversationsResource;
   readonly deals: DealsResource;
@@ -1466,6 +1489,7 @@ export class Resources {
   readonly webhooks: WebhooksResource;
 
   constructor(transport: Transport) {
+    this.account = new AccountResource(transport);
     this.contacts = new ContactsResource(transport);
     this.conversations = new ConversationsResource(transport);
     this.deals = new DealsResource(transport);
