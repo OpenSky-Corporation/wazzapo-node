@@ -1383,7 +1383,7 @@ export interface MessageSenderOut {
    */
   type: string;
   /**
-   * Откуда отправлено: external_api (API), mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), id сотрудника тогда null; history_import: старая переписка, загруженная при подключении номера; null из кабинета
+   * Откуда отправлено: external_api (API; у type=manager ответ через API с sender_user_id), mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), id сотрудника тогда null; history_import: старая переписка, загруженная при подключении номера; null из кабинета
    */
   via?: string | null;
   /**
@@ -1430,7 +1430,7 @@ export interface PhoneNumberListOut {
  */
 export interface PhoneNumberOut {
   /**
-   * Канал: whatsapp, telegram, instagram, olx, satu (чат Satu.kz), email (почтовый ящик), webchat (чат на сайте). Отправить сообщение через POST /messages/send и шаблоны можно только у whatsapp
+   * Канал: whatsapp, telegram, instagram, olx, satu (чат Satu.kz), email (почтовый ящик), webchat (чат на сайте). Отправить сообщение через POST /messages/send и шаблоны можно только у whatsapp; ответить клиенту в остальных каналах: POST /conversations/{conversation_id}/messages
    */
   channel: string;
   /**
@@ -1614,7 +1614,7 @@ export interface RegisterPhoneNumberIn {
 
 export interface RegisterPhoneNumberOut {
   /**
-   * Канал: whatsapp, telegram, instagram, olx, satu (чат Satu.kz), email (почтовый ящик), webchat (чат на сайте). Отправить сообщение через POST /messages/send и шаблоны можно только у whatsapp
+   * Канал: whatsapp, telegram, instagram, olx, satu (чат Satu.kz), email (почтовый ящик), webchat (чат на сайте). Отправить сообщение через POST /messages/send и шаблоны можно только у whatsapp; ответить клиенту в остальных каналах: POST /conversations/{conversation_id}/messages
    */
   channel: string;
   /**
@@ -1649,6 +1649,33 @@ export interface RegisterPhoneNumberOut {
    * Имя компании в WhatsApp, одобренное Meta, например «Салон Айгуль»
    */
   verified_name?: string | null;
+}
+
+export interface SendConversationMessageIn {
+  /**
+   * Имя документа у клиента, например Прайс.pdf. Без него имя берётся из ссылки
+   */
+  filename?: string | null;
+  /**
+   * Прямая ссылка на файл, которая открывается без входа, например https://example.kz/price.pdf. Обязательна для всех type, кроме text
+   */
+  media_url?: string | null;
+  /**
+   * id сообщения этого диалога, на которое отвечаете (цитата): поле id из переписки или вебхука. Клиент видит цитату в WhatsApp
+   */
+  reply_to_message_id?: string | null;
+  /**
+   * Какой сотрудник отвечает: id из GET /api/v2/external/team, например "7" (можно и числом). В переписке и вебхуках автором будет он, а бот в этом диалоге замолчит, как после ответа из «Чатов». Без поля автор ваша программа (sender.type = api), и бот продолжает отвечать
+   */
+  sender_user_id?: string | null;
+  /**
+   * Текст сообщения, а с файлом подпись к нему (у audio подписи нет). До 4096 символов, в Instagram до 1000, в Messenger до 2000
+   */
+  text?: string | null;
+  /**
+   * Что отправить: text (по умолчанию), image, video, audio, document. Файлы принимают не все каналы: Instagram image, video, audio; Satu и чат на сайте image, document; OLX только text
+   */
+  type?: "text" | "image" | "video" | "audio" | "document";
 }
 
 /**
@@ -3517,7 +3544,7 @@ export interface WebhookPerson {
    */
   type: string | null;
   /**
-   * Откуда отправлено: external_api, mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), сотрудника у него нет; embed у type=manager: из окна Wazzapo в вашей CRM, кто именно в crm_user
+   * Откуда отправлено: external_api (у type=manager: ответ через API с sender_user_id), mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), сотрудника у него нет; embed у type=manager: из окна Wazzapo в вашей CRM, кто именно в crm_user
    */
   via: string | null;
   /**

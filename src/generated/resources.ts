@@ -40,6 +40,7 @@ import type {
   ReactionOut,
   RegisterPhoneNumberIn,
   RegisterPhoneNumberOut,
+  SendConversationMessageIn,
   SendMessageIn,
   SendMessageOut,
   SetConversationStatusIn,
@@ -616,6 +617,30 @@ export class ConversationsResource {
     return paginate<ConversationMessageOut>((cursor) =>
       this.listMessages(conversationId, { ...params, cursor }),
     );
+  }
+
+  /**
+   * Ответить в диалог
+   *
+   * Отправляет ответ клиенту в тот канал, откуда он написал: WhatsApp, Instagram, Messenger, Telegram, OLX, Satu или чат на сайте. Нужен только `conversation_id`: он есть в вебхуке `message.incoming` и в GET /conversations. Канал, подключение и адрес клиента берутся из диалога.
+   *
+   * Текст: `{"text": "Здравствуйте!"}`. Файл: `type`, `media_url` и по желанию подпись в `text`. Чтобы в переписке было видно, кто ответил, передайте `sender_user_id` (id из GET /team): автором станет сотрудник, бот в этом диалоге замолчит, как после ответа из «Чатов». Без него автор ваша программа.
+   *
+   * Передайте заголовок `Idempotency-Key`: повтор запроса с тем же ключом не отправит сообщение второй раз. Сообщение сразу появляется в «Чатах», уходит вебхук `message.outgoing`.
+   *
+   * **Окно 24 часа.** В WhatsApp, Instagram и Messenger свободный ответ можно отправить в течение 24 часов после последнего сообщения клиента. В WhatsApp Meta может принять запрос и отказать позже: ответ придёт вебхуком `message.status` с кодом 131047. Позже 24 часов в WhatsApp отправьте шаблон через POST /messages/send, в Instagram и Messenger дождитесь нового сообщения клиента.
+   *
+   * Первое сообщение на новый номер WhatsApp и шаблоны: POST /messages/send. На письма (email) и под постами через API ответить нельзя.
+   *
+   * Ошибки: 402 `payment_required`, 403 `USAGE_LIMIT_EXCEEDED` (лимит сообщений тарифа), 403 `FORBIDDEN` (у сотрудника только просмотр или ключ сотрудника указал другого), 404 `conversation_not_found`, 409 `CONFLICT` (сотрудник из sender_user_id отключён или не из команды), 422 `outside_24h_window`, 422 `media_unavailable` (ссылка на файл не открывается), 422 `recipient_unavailable`, 422 `VALIDATION_ERROR`, 501 `not_supported` (канал не принимает такой тип), 502 `provider_error`. Право ключа: `messages:send`.
+   *
+   * `POST /api/v2/external/conversations/{conversation_id}/messages`
+   *
+   * @param conversationId id диалога: поле id из GET /api/v2/external/conversations или conversation_id из вебхука message.incoming, например 6a7d5d3712f8e1a5c19f40c4
+   */
+  sendMessage(conversationId: string, body: SendConversationMessageIn, params: RequestOptions = {}): Promise<ConversationMessageOut> {
+    const options = params;
+    return this.transport.request<ConversationMessageOut>({ method: "POST", path: `/conversations/${encodeURIComponent(conversationId)}/messages`, body, options });
   }
 
   /**
