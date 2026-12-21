@@ -40,6 +40,17 @@ test("запрос: адрес, ключ, User-Agent, тело и парамет
   assert.match(call.headers["Idempotency-Key"], /^[0-9a-f-]{36}$/);
 });
 
+test("окно в CRM: ссылка для сотрудника, путь, тело и url из ответа", async () => {
+  const url = "https://wazzapo.kz/embed/chat/Xq3vN0aB7kLm2pQe#secret";
+  const { fetch, calls } = mockFetch([json(201, { url, link_id: "Xq3vN0aB7kLm2pQe", view: "card" })]);
+  const body = { crm_user: { id: "42", name: "Айгерим" }, view: "card", client_phone: "77071234567" };
+  const link = await client(fetch).embed.createLink(body);
+  assert.equal(link.url, url);
+  assert.equal(calls[0].url, "https://wazzapo.kz/api/v2/external/embed/links");
+  assert.equal(calls[0].init.method, "POST");
+  assert.deepEqual(JSON.parse(calls[0].init.body), body);
+});
+
 test("фильтры и настройки вызова в одном объекте: настройки не уходят в адрес", async () => {
   const { fetch, calls } = mockFetch([json(200, { data: [] })]);
   await client(fetch).phoneNumbers.list({ channel: "whatsapp", timeout: 5000, headers: { "X-Request-Id": "r1" } });

@@ -49,6 +49,8 @@ async function readme(client: Wazzapo, phoneNumberId: string, conversationId: st
   const webhook = await client.webhooks.create({ url: "https://example.kz/wazzapo", event_types: ["message.incoming"] });
   void webhook.secret;
   await client.webhooks.test(webhook.id);
+  const { url }: { url: string } = await client.embed.createLink({ crm_user: { id: "42", name: "Айгерим" }, view: "global" });
+  void url;
   const event = Webhooks.verify("{}", {}, "s");
   if (event.event === "message.incoming") void [event.data.contact.phone, event.data.message.text];
 }

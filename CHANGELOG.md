@@ -2,6 +2,27 @@
 
 Версии по semver: 0.x может менять методы между минорными версиями, с 1.0 только добавляем.
 
+## 0.2.0 (21.12.2026)
+
+Новые методы:
+
+- `client.embed.createLink()`: ссылка на окно чата Wazzapo для сотрудника вашей CRM (`POST /embed/links`).
+- `client.embed.listUsers()` и `listUsersAll()`: сотрудники CRM с доступом к окну (`GET /embed/users`).
+- `client.embed.deleteUser()`: убрать сотрудника CRM и освободить место тарифа (`DELETE /embed/users/{crm_user_id}`).
+- `client.contacts.upsert()`: создать или изменить контакт по номеру (`POST /contacts/upsert`).
+- `client.messages.list()` и `listAll()`: сообщения всех диалогов аккаунта (`GET /messages`).
+- `client.account.get()`: чей ключ, тариф и среда, для проверки подключения (`GET /account`).
+
+Дополнено:
+
+- `body_parameters` у шаблона в `messages.send`: короткая запись значений переменных текста.
+- Канал `messenger` в фильтрах `channel` у номеров и диалогов.
+- `crm_user` у отправителя в событиях вебхуков: сотрудник CRM, написавший из окна.
+- Коды ошибок `embed_sites_not_set`, `seats_exhausted`, `crm_user_not_found`.
+- README: раздел «Окно чата в CRM».
+
+Прежние методы и их аргументы не изменились.
+
 ## 0.1.2 (23.10.2026)
 
 - Безопасность: переадресацию клиент проходит сам и только на тот же адрес сервера. Ответ 3xx на другой хост

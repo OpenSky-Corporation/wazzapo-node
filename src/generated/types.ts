@@ -341,6 +341,90 @@ export interface ContactUpdateIn {
 }
 
 /**
+ * Найти контакт по номеру и изменить или создать новый одним запросом.
+ */
+export interface ContactUpsertIn {
+  /**
+   * У найденного контакта меняются только переданные ключи, остальные поля остаются. Свои поля контакта из раздела «Поля контакта» в кабинете. Ключ: имя переменной поля (колонка «Переменная», например city или birthday; у поля без переменной его id). Значение по типу поля: текст и список строкой, число числом, флажок true/false, дата строкой ГГГГ-ММ-ДД. Пример: {"city": "Алматы", "orders_count": 3}. Поля, которых нет в кабинете: ошибка 422 unknown_custom_field
+   */
+  custom_fields?: Record<string, unknown> | null;
+  /**
+   * Почта клиента, например aigul@example.kz. Не передано или пусто: не меняется
+   */
+  email?: string | null;
+  /**
+   * Ваш id этого клиента в своей CRM или учётной системе, например 1c-00042. Wazzapo его не проверяет и не требует уникальности; найти контакт по нему: GET /contacts?external_id=1c-00042. Не передано или пусто: не меняется
+   */
+  external_id?: string | null;
+  /**
+   * Имя клиента, как его видят менеджеры в диалогах и сделках, например Айгуль Серикова. Не передано или пусто: не меняется
+   */
+  name?: string | null;
+  /**
+   * Номер клиента, по нему ищется контакт: цифры с кодом страны, плюс в начале можно: 77071234567 или +77071234567. 8 в начале казахстанского номера заменяется на 7. Номер не похож на настоящий: 422 invalid_phone
+   */
+  phone: string;
+  /**
+   * Метки. У найденного контакта заменяют весь список; не передано или null: метки не меняются. Метки контакта: любые строки, например vip или опт; по ним фильтрует ?tag= и сегменты рассылок. До 100 меток
+   */
+  tags?: Array<string> | null;
+}
+
+/**
+ * Контакт после POST /contacts/upsert и признак, создан ли он этим запросом.
+ */
+export interface ContactUpsertOut {
+  /**
+   * Откуда пришёл клиент: реклама Meta, метки сайта (UTM), ссылка с меткой. null, если неизвестно
+   */
+  attribution?: ContactAttributionOut | null;
+  /**
+   * true: контакта с этим номером не было и он создан; false: найден и изменён
+   */
+  created: boolean;
+  /**
+   * Когда создан, ISO 8601 UTC
+   */
+  created_at?: string | null;
+  /**
+   * Свои поля контакта из раздела «Поля контакта» в кабинете. Ключ: имя переменной поля (колонка «Переменная», например city или birthday; у поля без переменной его id). Значение по типу поля: текст и список строкой, число числом, флажок true/false, дата строкой ГГГГ-ММ-ДД. Пример: {"city": "Алматы", "orders_count": 3}. Поля, которых нет в кабинете: ошибка 422 unknown_custom_field
+   */
+  custom_fields?: Record<string, unknown>;
+  /**
+   * Почта клиента, например aigul@example.kz
+   */
+  email?: string | null;
+  /**
+   * Ваш id этого клиента в своей CRM или учётной системе, например 1c-00042. Wazzapo его не проверяет и не требует уникальности; найти контакт по нему: GET /contacts?external_id=1c-00042
+   */
+  external_id?: string | null;
+  /**
+   * id контакта в Wazzapo, например 6712f0c4a1b2c3d4e5f60718: для GET, PATCH и DELETE /contacts/{contact_id}
+   */
+  id: string;
+  /**
+   * Имя клиента, как его видят менеджеры в диалогах и сделках, например Айгуль Серикова
+   */
+  name?: string | null;
+  /**
+   * Номер цифрами с кодом страны, без плюса и пробелов, например 77071234567
+   */
+  phone?: string | null;
+  /**
+   * Как контакт появился: manual (добавили в кабинете), whatsapp (сам написал в мессенджер), import (загрузили из файла), api (создан через API), email (пришло письмо)
+   */
+  source: string;
+  /**
+   * Метки контакта: любые строки, например vip или опт; по ним фильтрует ?tag= и сегменты рассылок. До 100 меток
+   */
+  tags?: Array<string>;
+  /**
+   * Когда изменён в последний раз, ISO 8601 UTC
+   */
+  updated_at?: string | null;
+}
+
+/**
  * Контакт (клиент) аккаунта.
  */
 export interface ContactV2Out {
@@ -840,6 +924,144 @@ export interface DealUpdateIn {
   title?: string | null;
 }
 
+/**
+ * Сотрудник вашей CRM, который откроет окно.
+ */
+export interface EmbedCrmUserIn {
+  /**
+   * Почта сотрудника, например aigerim@example.kz. Совпала с почтой владельца или участника команды Wazzapo: сотрудник работает как этот участник (его каналы и диалоги) и место сверх своего не занимает. Не совпала или не передана: занимает место тарифа, как участник команды
+   */
+  email?: string | null;
+  /**
+   * id сотрудника в вашей CRM, например 42: латиница, цифры и знаки _ . : @ + -, до 128 символов. Один id это один сотрудник: по нему считается место тарифа и подписываются его сообщения
+   */
+  id: string;
+  /**
+   * Имя сотрудника, например «Айгерим»: им подписаны сообщения, которые он отправит из окна, его видно в кабинете и в событиях вебхуков (поле crm_user)
+   */
+  name: string;
+}
+
+export interface EmbedCrmUserListOut {
+  /**
+   * Сотрудники CRM, по имени
+   */
+  data: Array<EmbedCrmUserOut>;
+  /**
+   * true, если есть следующая страница
+   */
+  has_more: boolean;
+  /**
+   * Передайте в ?cursor=, чтобы получить следующую страницу; null на последней
+   */
+  next_cursor?: string | null;
+}
+
+/**
+ * Сотрудник CRM, которому выдавали ссылку на окно.
+ */
+export interface EmbedCrmUserOut {
+  /**
+   * Когда сотруднику впервые выдали ссылку, ISO 8601 UTC, например 2026-12-15T09:15:00Z
+   */
+  created_at: string;
+  /**
+   * Почта сотрудника, если передана, например aigerim@example.kz
+   */
+  email?: string | null;
+  /**
+   * id сотрудника в вашей CRM, как передан в crm_user.id, например 42
+   */
+  id: string;
+  /**
+   * Когда сотрудник последний раз открывал окно, ISO 8601 UTC, например 2026-12-15T09:15:00Z
+   */
+  last_seen_at?: string | null;
+  /**
+   * Имя сотрудника, например «Айгерим»
+   */
+  name: string;
+  /**
+   * true: занимает место тарифа (почта не совпала с участником команды). false: работает как участник команды с этой почтой, отдельного места нет
+   */
+  takes_seat: boolean;
+}
+
+export interface EmbedLinkCreateIn {
+  /**
+   * Для view=card: телефон клиента, например 77071234567, плюс можно. Переписки ещё нет: окно предложит написать первым
+   */
+  client_phone?: string | null;
+  /**
+   * Для view=card вместо телефона: id контакта из GET /contacts, например 6712f0c4a1b2c3d4e5f60719
+   */
+  contact_id?: string | null;
+  /**
+   * Сотрудник вашей CRM, который откроет окно
+   */
+  crm_user: EmbedCrmUserIn;
+  /**
+   * Язык окна: ru, kk или en
+   */
+  lang?: "ru" | "kk" | "en";
+  /**
+   * Только диалоги этих номеров и каналов: phone_number_id из GET /phone-numbers. Не передан: все каналы, которые видит сотрудник
+   */
+  phone_number_ids?: Array<string> | null;
+  /**
+   * global: список диалогов и переписка, как раздел «Чат» кабинета. card: только переписка одного клиента, для карточки клиента в CRM: передайте client_phone или contact_id
+   */
+  view?: "global" | "card";
+}
+
+/**
+ * Ссылка на окно чата: откройте её в iframe на странице CRM.
+ */
+export interface EmbedLinkOut {
+  /**
+   * Сотрудник CRM, которому выдана ссылка
+   */
+  crm_user: EmbedCrmUserOut;
+  /**
+   * До какого времени работает ссылка (сутки), ISO 8601 UTC, например 2026-12-15T09:15:00Z. Потом окно сообщит странице CRM событие link_expired: запросите новую ссылку
+   */
+  expires_at: string;
+  /**
+   * id ссылки, например Xq3vN0aB7kLm2pQe; у тестового ключа начинается с sandbox_
+   */
+  link_id: string;
+  /**
+   * Места тарифа после выдачи ссылки
+   */
+  seats: EmbedSeatsOut;
+  /**
+   * Адрес для iframe. Секрет после «#» не уходит на сервер с адресом страницы; не пишите ссылку в журналы и не передавайте другому сотруднику: по ней окно открывается без входа
+   */
+  url: string;
+  /**
+   * global или card, как в запросе
+   */
+  view: string;
+}
+
+/**
+ * Места тарифа: владелец, участники команды и сотрудники CRM без учётной записи в команде.
+ */
+export interface EmbedSeatsOut {
+  /**
+   * Из них занято сотрудниками CRM, например 1
+   */
+  crm_users: number;
+  /**
+   * Мест в тарифе, например 5; null: без ограничения
+   */
+  limit?: number | null;
+  /**
+   * Занято мест вместе с владельцем, например 3
+   */
+  used: number;
+}
+
 export interface ErrorBody {
   /**
    * Машинный код ошибки, на него ориентируйтесь в коде, например outside_24h_window. Список в описании API
@@ -1157,11 +1379,11 @@ export interface MessageSenderOut {
    */
   name?: string | null;
   /**
-   * Кто написал: contact (клиент), manager (сотрудник), workflow (сценарий), chatbot (бот или ИИ-ассистент), broadcast (рассылка), api (ваша программа через API или MCP), system (служебное)
+   * Кто написал: contact (клиент), manager (сотрудник, в том числе с телефона: via=phone), workflow (сценарий), chatbot (бот или ИИ-ассистент), broadcast (рассылка), api (ваша программа через API или MCP), system (служебное)
    */
   type: string;
   /**
-   * Откуда отправлено: external_api (API), mcp, amocrm и другие интеграции; null из кабинета
+   * Откуда отправлено: external_api (API), mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), id сотрудника тогда null; history_import: старая переписка, загруженная при подключении номера; null из кабинета
    */
   via?: string | null;
   /**
@@ -2011,6 +2233,10 @@ export interface TemplateMediaExample {
  */
 export interface TemplateMessageIn {
   /**
+   * Короткая запись значений переменных основного текста: ["Айгуль", "25 октября"] вместо {{1}} и {{2}}. Удобно для конструкторов связок (Albato и другие), где сложно собрать components. Пустые значения в конце списка отбрасываются. Нельзя вместе с components типа body (422 VALIDATION_ERROR); шапку и кнопки передавайте в components
+   */
+  body_parameters?: Array<string> | null;
+  /**
    * Значения переменных. Шаблону без переменных и без файла в шапке не нужны. Если в шапке картинка, видео или документ, передайте файл в каждой отправке
    */
   components?: Array<TemplateComponentIn>;
@@ -2436,6 +2662,20 @@ export interface WebhookCreateIn {
    * Адрес вашего сервера, куда Wazzapo отправляет события запросом POST: только https:// и только публичный адрес (localhost и внутренние сети нельзя), до 2048 символов. Пример: https://crm.example.kz/hooks/wazzapo
    */
   url: string;
+}
+
+/**
+ * Сотрудник вашей CRM, написавший из окна Wazzapo (POST /api/v2/external/embed/links).
+ */
+export interface WebhookCrmUser {
+  /**
+   * id сотрудника в вашей CRM, как передан при выдаче ссылки
+   */
+  id: string | null;
+  /**
+   * Имя сотрудника в вашей CRM
+   */
+  name: string | null;
 }
 
 export interface WebhookDeal {
@@ -3257,6 +3497,10 @@ export interface WebhookOutgoingMessage {
  */
 export interface WebhookPerson {
   /**
+   * Только у via=embed: сотрудник вашей CRM, написавший из окна Wazzapo
+   */
+  crm_user: WebhookCrmUser | null;
+  /**
    * Почта сотрудника
    */
   email: string | null;
@@ -3273,7 +3517,7 @@ export interface WebhookPerson {
    */
   type: string | null;
   /**
-   * Откуда отправлено: external_api, mcp, amocrm и другие интеграции
+   * Откуда отправлено: external_api, mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), сотрудника у него нет; embed у type=manager: из окна Wazzapo в вашей CRM, кто именно в crm_user
    */
   via: string | null;
   /**

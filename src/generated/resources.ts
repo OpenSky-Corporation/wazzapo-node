@@ -12,6 +12,8 @@ import type {
   ContactCreateIn,
   ContactListOut,
   ContactUpdateIn,
+  ContactUpsertIn,
+  ContactUpsertOut,
   ContactV2Out,
   ConversationItemOut,
   ConversationListOut,
@@ -23,6 +25,10 @@ import type {
   DealMoveIn,
   DealOut,
   DealUpdateIn,
+  EmbedCrmUserListOut,
+  EmbedCrmUserOut,
+  EmbedLinkCreateIn,
+  EmbedLinkOut,
   MarkReadIn,
   MediaUploadForm,
   MediaUploadOut,
@@ -97,9 +103,9 @@ export interface ConversationsListQuery {
    */
   phone_number_id?: string | null;
   /**
-   * Только диалоги канала: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+   * Только диалоги канала: whatsapp, telegram, instagram, messenger, webchat (чат на сайте), olx, satu, email
    */
-  channel?: "whatsapp" | "telegram" | "instagram" | "olx" | "satu" | "email" | "webchat" | null;
+  channel?: "whatsapp" | "telegram" | "instagram" | "messenger" | "olx" | "satu" | "email" | "webchat" | null;
   /**
    * Только диалоги в статусе: open (открыт, нужно ответить), pending (ожидает), snoozed (отложен), resolved (решён)
    */
@@ -178,6 +184,18 @@ export interface DealsListQuery {
   cursor?: string | null;
 }
 
+/** Параметры запроса embed.list_users. */
+export interface EmbedListUsersQuery {
+  /**
+   * Сколько записей на странице, от 1 до 200
+   */
+  limit?: number;
+  /**
+   * next_cursor из прошлого ответа; без него первая страница
+   */
+  cursor?: string | null;
+}
+
 /** Параметры запроса media.download. */
 export interface MediaDownloadQuery {
   /**
@@ -194,12 +212,48 @@ export interface MediaUploadQuery {
   phone_number_id: string;
 }
 
+/** Параметры запроса messages.list. */
+export interface MessagesListQuery {
+  /**
+   * Только сообщения этого номера WhatsApp: phone_number_id из GET /api/v2/external/phone-numbers, например 103799815708451. Если передан, channel не учитывается
+   */
+  phone_number_id?: string | null;
+  /**
+   * Только сообщения канала: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+   */
+  channel?: "whatsapp" | "telegram" | "instagram" | "messenger" | "olx" | "satu" | "email" | "webchat" | null;
+  /**
+   * in: только от клиентов, out: только ваши (менеджеры, телефон, сценарии, боты, рассылки, API)
+   */
+  direction?: "in" | "out" | null;
+  /**
+   * Сообщения после этого момента, ISO 8601, например 2026-10-01T00:00:00Z: timestamp последнего сообщения прошлой выгрузки
+   */
+  since?: string | null;
+  /**
+   * Сообщения до этого момента (не включая), ISO 8601, например 2026-11-01T00:00:00Z
+   */
+  until?: string | null;
+  /**
+   * true: добавить заметки сотрудников (is_note: true), клиент их не видит
+   */
+  include_notes?: boolean;
+  /**
+   * Сообщений на странице, от 1 до 200
+   */
+  limit?: number;
+  /**
+   * next_cursor из прошлого ответа; без него первая страница
+   */
+  cursor?: string | null;
+}
+
 /** Параметры запроса phone_numbers.list. */
 export interface PhoneNumbersListQuery {
   /**
-   * Только этот канал: whatsapp, telegram, instagram, olx, satu, email, webchat. Для отправки сообщений и шаблонов нужен whatsapp
+   * Только этот канал: whatsapp, telegram, instagram, messenger, olx, satu, email, webchat. Для отправки сообщений и шаблонов нужен whatsapp
    */
-  channel?: "whatsapp" | "telegram" | "instagram" | "olx" | "satu" | "email" | "webchat" | null;
+  channel?: "whatsapp" | "telegram" | "instagram" | "messenger" | "olx" | "satu" | "email" | "webchat" | null;
 }
 
 /** Параметры запроса pipelines.list. */
@@ -428,6 +482,25 @@ export class ContactsResource {
   update(contactId: string, body: ContactUpdateIn, params: RequestOptions = {}): Promise<ContactV2Out> {
     const options = params;
     return this.transport.request<ContactV2Out>({ method: "PATCH", path: `/contacts/${encodeURIComponent(contactId)}`, body, options });
+  }
+
+  /**
+   * Создать или изменить контакт по номеру
+   *
+   * Ищет контакт по номеру: нашёл, меняет переданные поля; не нашёл, создаёт. Один запрос вместо двух.
+   *
+   * Удобно для конструкторов связок (Albato, Make, n8n) и выгрузки из своей CRM: не нужно сначала
+   * искать контакт через GET /contacts?search=. Пустые строки считаются непереданными полями, поэтому
+   * пустое поле формы не сотрёт имя. В ответе created=true, если контакт создан. Удалённый ранее
+   * контакт с этим номером восстанавливается. Заголовок Idempotency-Key защищает от двойного создания.
+   * Ошибки: 422 invalid_phone, 422 unknown_custom_field, 403 USAGE_LIMIT_EXCEEDED (лимит контактов
+   * тарифа при создании).
+   *
+   * `POST /api/v2/external/contacts/upsert`
+   */
+  upsert(body: ContactUpsertIn, params: RequestOptions = {}): Promise<ContactUpsertOut> {
+    const options = params;
+    return this.transport.request<ContactUpsertOut>({ method: "POST", path: `/contacts/upsert`, body, options });
   }
 }
 
@@ -708,6 +781,77 @@ export class DealsResource {
   }
 }
 
+/** Методы embed: `client.embed`. */
+export class EmbedResource {
+  constructor(private readonly transport: Transport) {}
+
+  /**
+   * Ссылка на окно чата для сотрудника CRM
+   *
+   * Ссылка на окно чата Wazzapo для одного сотрудника вашей CRM: откройте её в iframe на странице CRM.
+   *
+   * Окно показывает диалоги, переписку, отправку текста, файлов и шаблонов и работает без входа в Wazzapo.
+   * view=global: все диалоги, как раздел «Чат». view=card: один клиент по client_phone или contact_id.
+   * Ссылка работает сутки (expires_at): запрашивайте новую при каждом открытии страницы. Каждому сотруднику
+   * своя ссылка. Сотрудник без учётной записи в команде занимает место тарифа, пока его не уберут через
+   * DELETE /embed/users/{crm_user_id}. Окно открывается только на сайтах из кабинета: «API» → «Окно в CRM».
+   * Отправлять из окна можно при оплаченном тарифе, смотреть переписку на любом.
+   * Повтор запроса безопасен: выдаст новую ссылку, место тот же сотрудник второй раз не занимает. Idempotency-Key
+   * здесь не действует: сохранённый ответ держал бы секрет ссылки, а мы храним только его хеш.
+   * Ошибки: 409 embed_sites_not_set, 403 seats_exhausted (занято и лимит в error.details), 404
+   * phone_number_not_found, 404 contact_not_found, 422 invalid_phone, 403 FORBIDDEN ключ без права управлять командой.
+   *
+   * `POST /api/v2/external/embed/links`
+   */
+  createLink(body: EmbedLinkCreateIn, params: RequestOptions = {}): Promise<EmbedLinkOut> {
+    const options = params;
+    return this.transport.request<EmbedLinkOut>({ method: "POST", path: `/embed/links`, body, options });
+  }
+
+  /**
+   * Убрать сотрудника CRM
+   *
+   * Сотрудник CRM больше не открывает окно: его ссылки перестают работать, место тарифа освобождается.
+   *
+   * Новая ссылка через POST /embed/links вернёт доступ и снова займёт место, если оно есть.
+   * Ошибки: 404 crm_user_not_found, 403 FORBIDDEN ключ без права управлять командой.
+   *
+   * `DELETE /api/v2/external/embed/users/{crm_user_id}`
+   *
+   * @param crmUserId id сотрудника в вашей CRM: crm_user.id из POST /embed/links или id из GET /embed/users, например 42
+   */
+  deleteUser(crmUserId: string, params: RequestOptions = {}): Promise<null> {
+    const options = params;
+    return this.transport.request<null>({ method: "DELETE", path: `/embed/users/${encodeURIComponent(crmUserId)}`, options });
+  }
+
+  /**
+   * Сотрудники CRM с доступом к окну
+   *
+   * Сотрудники CRM, которым выдавали ссылку и которых не убрали, по имени.
+   *
+   * takes_seat=true: сотрудник занимает место тарифа. last_seen_at: когда он последний раз открывал окно.
+   * Ошибки: 403 FORBIDDEN ключ без права управлять командой.
+   *
+   * `GET /api/v2/external/embed/users`
+   */
+  listUsers(params: EmbedListUsersQuery & RequestOptions = {}): Promise<EmbedCrmUserListOut> {
+    const [query, options] = splitOptions(params);
+    return this.transport.request<EmbedCrmUserListOut>({ method: "GET", path: `/embed/users`, query, options });
+  }
+
+  /**
+   * Все записи embed.list_users по очереди: страницы запрашиваются сами по next_cursor.
+   *
+   * `for await (const item of client.embed.listUsersAll(...))`
+   */
+  listUsersAll(params: Omit<EmbedListUsersQuery, "cursor"> & RequestOptions = {}): AsyncIterable<EmbedCrmUserOut> {
+    return paginate<EmbedCrmUserOut>((cursor) =>
+      this.listUsers({ ...params, cursor }),
+    );
+  }
+}
+
 /** Методы media: `client.media`. */
 export class MediaResource {
   constructor(private readonly transport: Transport) {}
@@ -754,6 +898,37 @@ export class MediaResource {
 /** Методы messages: `client.messages`. */
 export class MessagesResource {
   constructor(private readonly transport: Transport) {}
+
+  /**
+   * Вся переписка аккаунта
+   *
+   * Все сообщения аккаунта из всех диалогов и каналов, от старых к новым: сообщения клиентов, ответы менеджеров из кабинета, сценарии, боты, рассылки, ваша программа через API и ответы с телефона. Подходит, чтобы выгрузить всю историю переписки в свою систему и потом забирать только новое.
+   *
+   * **Кто написал** в `sender.type`: `contact` (клиент), `manager` (сотрудник), `workflow` (сценарий), `chatbot` (бот или ИИ-ассистент), `broadcast` (рассылка), `api` (API или MCP), `system`. Ответ с телефона из приложения WhatsApp Business (номер из приложения) приходит как `manager` с `via: "phone"` и `id: null`: сотрудника у него нет. Старая переписка, загруженная при подключении номера, с `via: "history_import"`.
+   *
+   * **Выгрузка всей истории.** Первый запрос без `cursor` (можно с `since` и `until`), дальше повторяйте с `cursor=next_cursor`, пока `has_more` не станет false. **Только новые.** Запомните `timestamp` последнего сообщения и в следующий раз передайте его в `since`. Сразу узнавать о новых удобнее вебхуками `message.incoming`, `message.outgoing` и `message.status`.
+   *
+   * Фильтры складываются: `phone_number_id` (один номер WhatsApp) или `channel`, `direction`, период. Заметки сотрудников (клиент их не видит) только с `include_notes=true`. Ключ сотрудника видит сообщения тех диалогов, что видит в чате. Метод работает на всех тарифах, в пробном периоде и без оплаты.
+   *
+   * Ошибки: 404 `phone_number_not_found` (чужой или неверный phone_number_id), 422 `VALIDATION_ERROR` (неверный cursor). Право ключа: `messages:read`.
+   *
+   * `GET /api/v2/external/messages`
+   */
+  list(params: MessagesListQuery & RequestOptions = {}): Promise<ConversationMessageListOut> {
+    const [query, options] = splitOptions(params);
+    return this.transport.request<ConversationMessageListOut>({ method: "GET", path: `/messages`, query, options });
+  }
+
+  /**
+   * Все записи messages.list по очереди: страницы запрашиваются сами по next_cursor.
+   *
+   * `for await (const item of client.messages.listAll(...))`
+   */
+  listAll(params: Omit<MessagesListQuery, "cursor"> & RequestOptions = {}): AsyncIterable<ConversationMessageOut> {
+    return paginate<ConversationMessageOut>((cursor) =>
+      this.list({ ...params, cursor }),
+    );
+  }
 
   /**
    * Отметить прочитанными
@@ -1478,6 +1653,7 @@ export class Resources {
   readonly contacts: ContactsResource;
   readonly conversations: ConversationsResource;
   readonly deals: DealsResource;
+  readonly embed: EmbedResource;
   readonly media: MediaResource;
   readonly messages: MessagesResource;
   readonly phoneNumbers: PhoneNumbersResource;
@@ -1493,6 +1669,7 @@ export class Resources {
     this.contacts = new ContactsResource(transport);
     this.conversations = new ConversationsResource(transport);
     this.deals = new DealsResource(transport);
+    this.embed = new EmbedResource(transport);
     this.media = new MediaResource(transport);
     this.messages = new MessagesResource(transport);
     this.phoneNumbers = new PhoneNumbersResource(transport);

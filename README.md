@@ -222,6 +222,47 @@ createServer(async (req, res) => {
 отсеивайте дубли. Проверить приёмник: `client.webhooks.test(webhookId)`,
 для своих тестов подпись можно создать: `Webhooks.sign(body, secret)`.
 
+## Окно чата в CRM
+
+Окно чата Wazzapo открывается в iframe на странице вашей CRM: сотруднику не нужен вход в Wazzapo. Ваш сервер
+получает ссылку по ключу API при каждом открытии страницы и отдаёт в браузер только `url`. Сам ключ API в браузер
+не передавайте.
+
+Что нужно:
+
+- в кабинете, раздел «API», вкладка «Окно в CRM», указаны сайты, где можно открыть окно. Пока список пуст,
+  запрос ссылки вернёт 409 `embed_sites_not_set`;
+- ключ владельца или администратора с полным доступом либо с правом `embed:manage`.
+
+```ts
+// Сервер CRM (Express). currentEmployee: ваша проверка входа, возвращает сотрудника CRM
+app.get("/crm/wazzapo-link", async (req, res) => {
+  const employee = await currentEmployee(req);
+  const { url } = await client.embed.createLink({
+    crm_user: { id: employee.id, name: employee.name, email: employee.email },
+    view: "global",
+  });
+  res.set("Cache-Control", "no-store").json({ url });
+});
+```
+
+```html
+<iframe id="wazzapo-chat" style="width:100%;height:640px;border:0" allow="clipboard-write"></iframe>
+<script type="module">
+  const { url } = await (await fetch("/crm/wazzapo-link")).json();
+  document.getElementById("wazzapo-chat").src = url;
+</script>
+```
+
+`view: "global"` показывает все диалоги, `"card"` одного клиента по `client_phone` или `contact_id`. Ссылка работает
+сутки и выдаётся одному сотруднику: не храните её, не пишите в журналы и не передавайте другому. Повтор запроса
+безопасен: придёт новая ссылка (`Idempotency-Key` здесь не действует). С ключом `wz_test_…` проверки те же, но окно
+по такой ссылке не открывается.
+
+Сотрудник CRM, чьей почты нет в команде Wazzapo, занимает место тарифа, пока его не уберут: `client.embed.deleteUser("42")`.
+Список сотрудников: `client.embed.listUsersAll()`. Свободных мест нет: ошибка 403 `seats_exhausted`. События окна и команды описаны
+в [документации](https://wazzapo.kz/docs#embed).
+
 ## Примеры
 
 Готовые примеры без фреймворков в папке [examples](https://github.com/OpenSky-Corporation/wazzapo-node/tree/main/examples):
