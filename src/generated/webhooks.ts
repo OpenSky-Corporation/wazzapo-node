@@ -71,7 +71,7 @@ export interface WebhookEventMap {
    */
   "message.outgoing": WebhookMessageOutgoing;
   /**
-   * Изменение статуса исходящего сообщения (отправлено, доставлено, прочитано, ошибка)
+   * Изменение статуса исходящего сообщения (отправлено, доставлено, прочитано, ошибка): WhatsApp, а доставлено и прочитано ещё Instagram и Messenger (у них phone_number_id пустой)
    */
   "message.status": WebhookMessageStatus;
   /**

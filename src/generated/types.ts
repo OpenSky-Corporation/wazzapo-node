@@ -925,6 +925,16 @@ export interface DealUpdateIn {
 }
 
 /**
+ * Тело PATCH /conversations/{conversation_id}/messages/{message_id}.
+ */
+export interface EditConversationMessageIn {
+  /**
+   * Новый текст сообщения, до 4096 символов
+   */
+  text: string;
+}
+
+/**
  * Сотрудник вашей CRM, который откроет окно.
  */
 export interface EmbedCrmUserIn {

@@ -25,6 +25,7 @@ import type {
   DealMoveIn,
   DealOut,
   DealUpdateIn,
+  EditConversationMessageIn,
   EmbedCrmUserListOut,
   EmbedCrmUserOut,
   EmbedLinkCreateIn,
@@ -546,6 +547,25 @@ export class ConversationsResource {
   }
 
   /**
+   * Удалить отправленное сообщение
+   *
+   * Удаляет своё отправленное сообщение у клиента и в «Чатах» (там остаётся пометка «Сообщение удалено»). `message_id` как в PATCH. Удалять можно только исходящее сообщение, не заметку. Ответ 204 без тела.
+   *
+   * У клиента сообщение меняется в Telegram (бот и личный аккаунт) и в чате на сайте. WhatsApp, Instagram, Messenger, OLX, Satu и почта отправленное не меняют: там запрос вернёт 501 `not_supported`, а в «Чатах» сотрудник по-прежнему может поправить сообщение только у себя.
+   *
+   * Ошибки: 403 `FORBIDDEN`, 404 `conversation_not_found`, 404 `message_not_found`, 409 `not_editable`, 501 `not_supported`, 502 `provider_error` (Telegram отказал: бот удаляет только сообщения моложе 48 часов). Право ключа: `messages:send`.
+   *
+   * `DELETE /api/v2/external/conversations/{conversation_id}/messages/{message_id}`
+   *
+   * @param conversationId id диалога: поле id из GET /api/v2/external/conversations или conversation_id из вебхука message.incoming, например 6a7d5d3712f8e1a5c19f40c4
+   * @param messageId id сообщения: поле id из ответа на отправку, из переписки или из вебхука message.outgoing, например tg812345678_1042
+   */
+  deleteMessage(conversationId: string, messageId: string, params: RequestOptions = {}): Promise<null> {
+    const options = params;
+    return this.transport.request<null>({ method: "DELETE", path: `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`, options });
+  }
+
+  /**
    * Диалог
    *
    * Один диалог по id: контакт, канал, статус, ответственный, метки, непрочитанные и последнее сообщение. id берут из GET /conversations или из поля `conversation_id` вебхука `message.incoming`.
@@ -675,6 +695,25 @@ export class ConversationsResource {
   setStatus(conversationId: string, body: SetConversationStatusIn, params: RequestOptions = {}): Promise<ConversationItemOut> {
     const options = params;
     return this.transport.request<ConversationItemOut>({ method: "POST", path: `/conversations/${encodeURIComponent(conversationId)}/status`, body, options });
+  }
+
+  /**
+   * Изменить отправленное сообщение
+   *
+   * Меняет текст своего отправленного сообщения у клиента и в «Чатах»: `message_id` это поле `id` из ответа POST /conversations/{conversation_id}/messages, из переписки или из вебхука `message.outgoing`. Менять можно только исходящий текст, не файл и не заметку.
+   *
+   * У клиента сообщение меняется в Telegram (бот и личный аккаунт) и в чате на сайте. WhatsApp, Instagram, Messenger, OLX, Satu и почта отправленное не меняют: там запрос вернёт 501 `not_supported`, а в «Чатах» сотрудник по-прежнему может поправить сообщение только у себя.
+   *
+   * Ошибки: 403 `FORBIDDEN`, 404 `conversation_not_found`, 404 `message_not_found`, 409 `not_editable` (входящее, файл, заметка или уже удалено), 422 `VALIDATION_ERROR`, 501 `not_supported`, 502 `provider_error` (Telegram отказал, например сообщение старше 48 часов). Право ключа: `messages:send`.
+   *
+   * `PATCH /api/v2/external/conversations/{conversation_id}/messages/{message_id}`
+   *
+   * @param conversationId id диалога: поле id из GET /api/v2/external/conversations или conversation_id из вебхука message.incoming, например 6a7d5d3712f8e1a5c19f40c4
+   * @param messageId id сообщения: поле id из ответа на отправку, из переписки или из вебхука message.outgoing, например tg812345678_1042
+   */
+  updateMessage(conversationId: string, messageId: string, body: EditConversationMessageIn, params: RequestOptions = {}): Promise<ConversationMessageOut> {
+    const options = params;
+    return this.transport.request<ConversationMessageOut>({ method: "PATCH", path: `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`, body, options });
   }
 }
 
