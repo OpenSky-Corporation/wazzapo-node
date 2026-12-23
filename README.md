@@ -169,6 +169,8 @@ const webhook = await client.webhooks.create({
 console.log(webhook.secret);
 ```
 
+Ответ клиента цитатой приходит в `message.incoming` с полем `message.reply_to`: id исходного сообщения, его текст и `direction` (`in` писал клиент, `out` вы). Изменённое сообщение приходит событием `message.edited` (новый текст в `message.text`, время правки в `message.edited_at`), только если оно есть в `event_types`.
+
 Проверяйте подпись по **сырому** телу запроса, до разбора JSON. `Webhooks.verify` сверяет подпись
 `X-Wazzapo-Signature-V2` и время `X-Wazzapo-Timestamp` (допуск 5 минут) и возвращает событие с типами.
 Любой отказ (чужая подпись, старая метка, тело не JSON, пустой секрет) это `WebhookVerificationError`:
