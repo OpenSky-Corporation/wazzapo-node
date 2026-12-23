@@ -621,6 +621,10 @@ export interface ConversationMessageOut {
    */
   conversation_id?: string | null;
   /**
+   * Когда удалили, UTC в формате ISO 8601, например 2026-10-18T09:15:00Z; null, если не удаляли
+   */
+  deleted_at?: string | null;
+  /**
    * in: от клиента, out: от вас (менеджер, бот, API)
    */
   direction: "in" | "out";
@@ -668,6 +672,10 @@ export interface ConversationMessageOut {
    * Доставка исходящего: pending (в очереди), sent (отправлено), delivered (доставлено), read (прочитано), failed (ошибка). Изменения приходят вебхуком message.status
    */
   status?: string | null;
+  /**
+   * Instagram: клиент ответил на вашу историю; иначе null. То же поле в вебхуке message.incoming
+   */
+  story_reply?: MessageStoryReplyOut | null;
   /**
    * Шаблон WhatsApp, если сообщение шаблонное; иначе null
    */
@@ -1435,6 +1443,17 @@ export interface MessageSenderOut {
    * id сценария у workflow: тот же id, что в списке сценариев кабинета
    */
   workflow_id?: string | null;
+}
+
+export interface MessageStoryReplyOut {
+  /**
+   * id истории Instagram, на которую ответил клиент
+   */
+  id?: string | null;
+  /**
+   * Ссылка Meta на историю; работает около суток, потом история пропадает
+   */
+  url?: string | null;
 }
 
 /**
@@ -2727,9 +2746,9 @@ export interface WebhookCreateIn {
    */
   description?: string | null;
   /**
-   * На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
+   * На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, message.deleted, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
    */
-  event_types: Array<"message.incoming" | "message.outgoing" | "message.status" | "message.edited" | "conversation.assigned" | "conversation.status_changed" | "conversation.note_added" | "session.connected" | "session.disconnected" | "deal.stage_changed" | "deal.closed" | "deal.created" | "deal.changed" | "contact.created" | "contact.updated" | "template.status_updated" | "template.quality_changed" | "template.category_changed" | "invoice.status_changed" | "task.created">;
+  event_types: Array<"message.incoming" | "message.outgoing" | "message.status" | "message.edited" | "message.deleted" | "conversation.assigned" | "conversation.status_changed" | "conversation.note_added" | "session.connected" | "session.disconnected" | "deal.stage_changed" | "deal.closed" | "deal.created" | "deal.changed" | "contact.created" | "contact.updated" | "template.status_updated" | "template.quality_changed" | "template.category_changed" | "invoice.status_changed" | "task.created">;
   /**
    * Адрес вашего сервера, куда Wazzapo отправляет события запросом POST: только https:// и только публичный адрес (localhost и внутренние сети нельзя), до 2048 символов. Пример: https://crm.example.kz/hooks/wazzapo
    */
@@ -2976,6 +2995,29 @@ export interface WebhookDealStageChanged {
   to_stage: WebhookStage | null;
 }
 
+export interface WebhookDeletedMessage {
+  /**
+   * Когда удалили, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+   */
+  deleted_at: string | null;
+  /**
+   * in: удалил клиент, out: удалили ваше сообщение
+   */
+  direction: "in" | "out";
+  /**
+   * id удалённого сообщения: тот же, что в message.incoming или message.outgoing
+   */
+  id: string | null;
+  /**
+   * Когда сообщение отправили, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+   */
+  sent_at: string | null;
+  /**
+   * Каким было сообщение: text, image, video, document и другие
+   */
+  type: string | null;
+}
+
 export interface WebhookDeliveryListOut {
   /**
    * Доставки на этой странице, новые первыми
@@ -3142,6 +3184,10 @@ export interface WebhookIncomingMessage {
    * Клиент ответил цитатой: на какое сообщение; иначе null
    */
   reply_to: WebhookReplyTo | null;
+  /**
+   * Instagram: клиент ответил на вашу историю; иначе null
+   */
+  story_reply: WebhookStoryReply | null;
   /**
    * Текст сообщения, подпись к файлу или текст нажатой кнопки
    */
@@ -3337,6 +3383,40 @@ export interface WebhookLocation {
    * Название места, если клиент выбрал место, а не точку
    */
   name: string | null;
+}
+
+/**
+ * message.deleted: сообщение удалили, текста и файла у нас больше нет.
+ */
+export interface WebhookMessageDeleted {
+  /**
+   * Канал: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+   */
+  channel: string | null;
+  /**
+   * Клиент диалога; в группе участник, который написал
+   */
+  contact: WebhookContactRef;
+  /**
+   * id диалога: тот же id, что в GET /api/v2/external/conversations
+   */
+  conversation_id: string | null;
+  /**
+   * Имя события, как поле event оболочки
+   */
+  event: string;
+  /**
+   * Удалённое сообщение
+   */
+  message: WebhookDeletedMessage;
+  /**
+   * Подключение (канал) в Wazzapo, например meta_103799815708451: у WhatsApp это meta_ + phone_number_id
+   */
+  session_id: string | null;
+  /**
+   * Когда произошло событие, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+   */
+  timestamp: string | null;
 }
 
 /**
@@ -3780,6 +3860,17 @@ export interface WebhookStatusError {
   message: string;
 }
 
+export interface WebhookStoryReply {
+  /**
+   * id истории Instagram, на которую ответил клиент
+   */
+  id: string | null;
+  /**
+   * Ссылка Meta на историю; работает около суток, потом история пропадает
+   */
+  url: string | null;
+}
+
 export interface WebhookTask {
   /**
    * true: на весь день, без времени
@@ -4001,9 +4092,9 @@ export interface WebhookUpdateIn {
    */
   description?: string | null;
   /**
-   * Новый список событий целиком: заменяет старый. Чтобы добавить событие, передайте старые вместе с новым. На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
+   * Новый список событий целиком: заменяет старый. Чтобы добавить событие, передайте старые вместе с новым. На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, message.deleted, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
    */
-  event_types?: Array<"message.incoming" | "message.outgoing" | "message.status" | "message.edited" | "conversation.assigned" | "conversation.status_changed" | "conversation.note_added" | "session.connected" | "session.disconnected" | "deal.stage_changed" | "deal.closed" | "deal.created" | "deal.changed" | "contact.created" | "contact.updated" | "template.status_updated" | "template.quality_changed" | "template.category_changed" | "invoice.status_changed" | "task.created"> | null;
+  event_types?: Array<"message.incoming" | "message.outgoing" | "message.status" | "message.edited" | "message.deleted" | "conversation.assigned" | "conversation.status_changed" | "conversation.note_added" | "session.connected" | "session.disconnected" | "deal.stage_changed" | "deal.closed" | "deal.created" | "deal.changed" | "contact.created" | "contact.updated" | "template.status_updated" | "template.quality_changed" | "template.category_changed" | "invoice.status_changed" | "task.created"> | null;
   /**
    * false выключает доставку: события за это время не копятся и не придут потом. true включает снова и обнуляет consecutive_failures: так включают вебхук, выключенный автоматически после 10 провалов подряд
    */

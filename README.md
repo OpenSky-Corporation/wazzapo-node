@@ -169,7 +169,7 @@ const webhook = await client.webhooks.create({
 console.log(webhook.secret);
 ```
 
-Ответ клиента цитатой приходит в `message.incoming` с полем `message.reply_to`: id исходного сообщения, его текст и `direction` (`in` писал клиент, `out` вы). Изменённое сообщение приходит событием `message.edited` (новый текст в `message.text`, время правки в `message.edited_at`), только если оно есть в `event_types`.
+Ответ клиента цитатой приходит в `message.incoming` с полем `message.reply_to`: id исходного сообщения, его текст и `direction` (`in` писал клиент, `out` вы). Изменённое сообщение приходит событием `message.edited` (новый текст в `message.text`, время правки в `message.edited_at`), только если оно есть в `event_types`. Удалённое сообщение приходит событием `message.deleted` (id и время удаления в `message.deleted_at`), тоже только по подписке. Ответ клиента на вашу историю Instagram: поле `message.story_reply` (id истории и ссылка Meta, она живёт около суток).
 
 Проверяйте подпись по **сырому** телу запроса, до разбора JSON. `Webhooks.verify` сверяет подпись
 `X-Wazzapo-Signature-V2` и время `X-Wazzapo-Timestamp` (допуск 5 минут) и возвращает событие с типами.

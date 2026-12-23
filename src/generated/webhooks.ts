@@ -10,6 +10,7 @@ import type {
   WebhookDealCreated,
   WebhookDealStageChanged,
   WebhookInvoiceStatusChanged,
+  WebhookMessageDeleted,
   WebhookMessageEdited,
   WebhookMessageIncoming,
   WebhookMessageOutgoing,
@@ -64,7 +65,11 @@ export interface WebhookEventMap {
    */
   "invoice.status_changed": WebhookInvoiceStatusChanged;
   /**
-   * Сообщение изменили: клиент в WhatsApp, менеджер в чате или через API, сотрудник с телефона компании
+   * Сообщение удалили: клиент в WhatsApp или Instagram, менеджер в чате или через API, сотрудник с телефона компании
+   */
+  "message.deleted": WebhookMessageDeleted;
+  /**
+   * Сообщение изменили: клиент в WhatsApp или Instagram, менеджер в чате или через API, сотрудник с телефона компании
    */
   "message.edited": WebhookMessageEdited;
   /**
@@ -124,6 +129,7 @@ export const WEBHOOK_EVENT_TYPES: readonly WebhookEventType[] = [
   "deal.created",
   "deal.stage_changed",
   "invoice.status_changed",
+  "message.deleted",
   "message.edited",
   "message.incoming",
   "message.outgoing",
