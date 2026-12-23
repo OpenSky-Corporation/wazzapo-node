@@ -411,7 +411,7 @@ export interface ContactUpsertOut {
    */
   phone?: string | null;
   /**
-   * Как контакт появился: manual (добавили в кабинете), whatsapp (сам написал в мессенджер), import (загрузили из файла), api (создан через API), email (пришло письмо)
+   * Как контакт появился: manual (добавили в кабинете), whatsapp (сам написал в мессенджер), import (загрузили из файла), api (создан через API), email (пришло письмо), storefront (оформил заказ на витрине)
    */
   source: string;
   /**
@@ -461,7 +461,7 @@ export interface ContactV2Out {
    */
   phone?: string | null;
   /**
-   * Как контакт появился: manual (добавили в кабинете), whatsapp (сам написал в мессенджер), import (загрузили из файла), api (создан через API), email (пришло письмо)
+   * Как контакт появился: manual (добавили в кабинете), whatsapp (сам написал в мессенджер), import (загрузили из файла), api (создан через API), email (пришло письмо), storefront (оформил заказ на витрине)
    */
   source: string;
   /**
@@ -625,6 +625,10 @@ export interface ConversationMessageOut {
    */
   direction: "in" | "out";
   /**
+   * Когда изменили, UTC в формате ISO 8601, например 2026-10-18T09:15:00Z; null, если не меняли
+   */
+  edited_at?: string | null;
+  /**
    * id сообщения: у WhatsApp wamid, например wamid.HBgLNzcwNzEyMzQ1NjcVAgARGBI1
    */
   id: string;
@@ -637,6 +641,10 @@ export interface ConversationMessageOut {
    */
   is_deleted: boolean;
   /**
+   * true: сообщение изменили после отправки, text уже новый
+   */
+  is_edited: boolean;
+  /**
    * true: заметка сотрудника, клиент её не видит
    */
   is_note: boolean;
@@ -644,6 +652,10 @@ export interface ConversationMessageOut {
    * Ссылка на файл (картинка, документ, голосовое); null у текста
    */
   media_url?: string | null;
+  /**
+   * Ответ цитатой: на какое сообщение; иначе null. То же поле в вебхуке message.incoming
+   */
+  reply_to?: MessageReplyToOut | null;
   /**
    * Кто написал сообщение
    */
@@ -1377,6 +1389,29 @@ export interface MessageContext {
    * wamid сообщения, на которое отвечаете: из вебхука message.incoming или GET /api/v2/external/conversations/{id}/messages, например wamid.HBgLNzcwNzEyMzQ1Njc...
    */
   message_id: string;
+}
+
+export interface MessageReplyToOut {
+  /**
+   * in: исходное писал клиент, out: ваше; null, если его у нас нет
+   */
+  direction?: "in" | "out" | null;
+  /**
+   * id сообщения, на которое ответили цитатой: как id в этом списке
+   */
+  id: string;
+  /**
+   * Ссылка на файл исходного; null у текста
+   */
+  media_url?: string | null;
+  /**
+   * Текст или подпись исходного; null, если его у нас нет или оно удалено
+   */
+  text?: string | null;
+  /**
+   * Тип исходного: text, image, document и другие; null, если его у нас нет
+   */
+  type?: string | null;
 }
 
 export interface MessageSenderOut {
@@ -2692,9 +2727,9 @@ export interface WebhookCreateIn {
    */
   description?: string | null;
   /**
-   * На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
+   * На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
    */
-  event_types: Array<"message.incoming" | "message.outgoing" | "message.status" | "conversation.assigned" | "conversation.status_changed" | "conversation.note_added" | "session.connected" | "session.disconnected" | "deal.stage_changed" | "deal.closed" | "deal.created" | "deal.changed" | "contact.created" | "contact.updated" | "template.status_updated" | "template.quality_changed" | "template.category_changed" | "invoice.status_changed" | "task.created">;
+  event_types: Array<"message.incoming" | "message.outgoing" | "message.status" | "message.edited" | "conversation.assigned" | "conversation.status_changed" | "conversation.note_added" | "session.connected" | "session.disconnected" | "deal.stage_changed" | "deal.closed" | "deal.created" | "deal.changed" | "contact.created" | "contact.updated" | "template.status_updated" | "template.quality_changed" | "template.category_changed" | "invoice.status_changed" | "task.created">;
   /**
    * Адрес вашего сервера, куда Wazzapo отправляет события запросом POST: только https:// и только публичный адрес (localhost и внутренние сети нельзя), до 2048 символов. Пример: https://crm.example.kz/hooks/wazzapo
    */
@@ -2998,6 +3033,33 @@ export interface WebhookDeliveryOut {
   status: string;
 }
 
+export interface WebhookEditedMessage {
+  /**
+   * in: изменил клиент, out: изменили ваше сообщение
+   */
+  direction: "in" | "out";
+  /**
+   * Когда изменили, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+   */
+  edited_at: string | null;
+  /**
+   * id изменённого сообщения: тот же, что в message.incoming или message.outgoing
+   */
+  id: string | null;
+  /**
+   * Когда сообщение отправили, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+   */
+  sent_at: string | null;
+  /**
+   * Новый текст или подпись
+   */
+  text: string;
+  /**
+   * text, image, video, document и другие
+   */
+  type: string | null;
+}
+
 export interface WebhookEventTypeListOut {
   /**
    * События на этой странице
@@ -3076,6 +3138,10 @@ export interface WebhookIncomingMessage {
    * Имя клиента из профиля WhatsApp или из Wazzapo
    */
   name: string | null;
+  /**
+   * Клиент ответил цитатой: на какое сообщение; иначе null
+   */
+  reply_to: WebhookReplyTo | null;
   /**
    * Текст сообщения, подпись к файлу или текст нажатой кнопки
    */
@@ -3274,6 +3340,40 @@ export interface WebhookLocation {
 }
 
 /**
+ * message.edited: сообщение изменили после отправки.
+ */
+export interface WebhookMessageEdited {
+  /**
+   * Канал: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+   */
+  channel: string | null;
+  /**
+   * Клиент диалога; в группе участник, который написал
+   */
+  contact: WebhookContactRef;
+  /**
+   * id диалога: тот же id, что в GET /api/v2/external/conversations
+   */
+  conversation_id: string | null;
+  /**
+   * Имя события, как поле event оболочки
+   */
+  event: string;
+  /**
+   * Изменённое сообщение
+   */
+  message: WebhookEditedMessage;
+  /**
+   * Подключение (канал) в Wazzapo, например meta_103799815708451: у WhatsApp это meta_ + phone_number_id
+   */
+  session_id: string | null;
+  /**
+   * Когда произошло событие, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+   */
+  timestamp: string | null;
+}
+
+/**
  * message.incoming: клиент написал или нажал кнопку.
  */
 export interface WebhookMessageIncoming {
@@ -3355,6 +3455,10 @@ export interface WebhookMessageOutgoing {
 
 export interface WebhookMessageStatus {
   /**
+   * Канал: whatsapp, instagram или messenger. Из Instagram приходит только read, из Messenger delivered и read; у них phone_number_id пустой
+   */
+  channel: string | null;
+  /**
    * id диалога: тот же id, что в GET /api/v2/external/conversations
    */
   conversation_id: string | null;
@@ -3367,7 +3471,7 @@ export interface WebhookMessageStatus {
    */
   event: string;
   /**
-   * wamid исходящего: message.id из message.outgoing или ответа отправки
+   * id исходящего: message.id из message.outgoing или ответа отправки (у WhatsApp wamid)
    */
   message_id: string | null;
   /**
@@ -3516,6 +3620,10 @@ export interface WebhookOutgoingMessage {
    */
   media_url: string | null;
   /**
+   * Ответ цитатой: на какое сообщение; иначе null
+   */
+  reply_to: WebhookReplyTo | null;
+  /**
    * Шаблон WhatsApp, если сообщение шаблонное
    */
   template: WebhookMessageTemplate | null;
@@ -3572,6 +3680,29 @@ export interface WebhookPipelineRef {
    * Название воронки, например Продажи
    */
   name: string | null;
+}
+
+export interface WebhookReplyTo {
+  /**
+   * in: исходное писал клиент, out: ваше сообщение; null, если его у нас нет
+   */
+  direction: "in" | "out" | null;
+  /**
+   * id сообщения, на которое ответили: тот же, что в message.incoming или message.outgoing
+   */
+  id: string;
+  /**
+   * Ссылка на файл исходного; null у текста
+   */
+  media_url: string | null;
+  /**
+   * Текст или подпись исходного; null, если его у нас нет или оно удалено
+   */
+  text: string | null;
+  /**
+   * Тип исходного: text, image, document и другие; null, если его у нас нет
+   */
+  type: string | null;
 }
 
 export interface WebhookRetryOut {
@@ -3870,9 +4001,9 @@ export interface WebhookUpdateIn {
    */
   description?: string | null;
   /**
-   * Новый список событий целиком: заменяет старый. Чтобы добавить событие, передайте старые вместе с новым. На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
+   * Новый список событий целиком: заменяет старый. Чтобы добавить событие, передайте старые вместе с новым. На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
    */
-  event_types?: Array<"message.incoming" | "message.outgoing" | "message.status" | "conversation.assigned" | "conversation.status_changed" | "conversation.note_added" | "session.connected" | "session.disconnected" | "deal.stage_changed" | "deal.closed" | "deal.created" | "deal.changed" | "contact.created" | "contact.updated" | "template.status_updated" | "template.quality_changed" | "template.category_changed" | "invoice.status_changed" | "task.created"> | null;
+  event_types?: Array<"message.incoming" | "message.outgoing" | "message.status" | "message.edited" | "conversation.assigned" | "conversation.status_changed" | "conversation.note_added" | "session.connected" | "session.disconnected" | "deal.stage_changed" | "deal.closed" | "deal.created" | "deal.changed" | "contact.created" | "contact.updated" | "template.status_updated" | "template.quality_changed" | "template.category_changed" | "invoice.status_changed" | "task.created"> | null;
   /**
    * false выключает доставку: события за это время не копятся и не придут потом. true включает снова и обнуляет consecutive_failures: так включают вебхук, выключенный автоматически после 10 провалов подряд
    */

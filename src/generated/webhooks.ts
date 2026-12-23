@@ -10,6 +10,7 @@ import type {
   WebhookDealCreated,
   WebhookDealStageChanged,
   WebhookInvoiceStatusChanged,
+  WebhookMessageEdited,
   WebhookMessageIncoming,
   WebhookMessageOutgoing,
   WebhookMessageStatus,
@@ -62,6 +63,10 @@ export interface WebhookEventMap {
    * Счёт Kaspi (ApiPay) сменил статус: processing, pending, paid, cancelled, expired, error, partially_refunded
    */
   "invoice.status_changed": WebhookInvoiceStatusChanged;
+  /**
+   * Сообщение изменили: клиент в WhatsApp, менеджер в чате или через API, сотрудник с телефона компании
+   */
+  "message.edited": WebhookMessageEdited;
   /**
    * Клиент написал
    */
@@ -119,6 +124,7 @@ export const WEBHOOK_EVENT_TYPES: readonly WebhookEventType[] = [
   "deal.created",
   "deal.stage_changed",
   "invoice.status_changed",
+  "message.edited",
   "message.incoming",
   "message.outgoing",
   "message.status",
